@@ -1,4 +1,5 @@
-# v6.1
+# v6.2
+from io import BytesIO
 from PIL import Image, ImageTk
 import numpy as np
 import tkinter as tk
@@ -74,6 +75,107 @@ class ParticleAnalyzer:
         self.root.title("Анализатор наночастиц")
         self.root.geometry("1400x900")
         
+        # Инициализация системы перевода
+        self.current_language = "ru"  # По умолчанию русский
+        self.translations = {
+            "ru": {
+                "title": "Анализатор наночастиц",
+                "control_management": "Управление анализом",
+                "analysis_params": "Параметры анализа",
+                "threshold": "Порог",
+                "nm_per_pixel": "нм/пиксель",
+                "min_size": "Мин.размер",
+                "image_management": "Управление изображением",
+                "select_image": "Выбрать изображение",
+                "update_images": "Обновить изображения",
+                "processing": "Обработка",
+                "process": "Обработать",
+                "heavy_processing": "Тяжёлая обработка",
+                "save_txt": "Сохранить в txt",
+                "graph_settings": "Настройка графика",
+                "max_size": "Макс.размер",
+                "bins": "Бины",
+                "apply_to_graph": "Применить к графику",
+                "exit": "Выход",
+                "original_image": "Исходное изображение",
+                "binary_image": "Бинаризованное изображение",
+                "brightness_histogram": "Гистограмма яркости",
+                "no_image": "Изображение: не выбрано",
+                "processing_progress": "Выполняется обработка...",
+                "parallel_processing": "Выполняется параллельная обработка...",
+                "preparing": "Подготовка к обработке...",
+                "progress": "Прогресс: {}%",
+                "no_data": "Нет данных для отображения",
+                "results": "Результаты анализа",
+                "lognormal": "Лог-нормальное распределение",
+                "histogram": "Гистограмма",
+                "avg_size": "Средний размер = {:.2f} нм",
+                "confidence": "95% ДИ: {:.2f}-{:.2f} нм",
+                "particles_count": "Количество частиц = {}",
+                "r_squared": "R² = {:.3f}",
+                "warning": "Предупреждение",
+                "error": "Ошибка",
+                "success": "Успех",
+                "no_image_warning": "Сначала выберите изображение!",
+                "no_data_warning": "Нет данных для сохранения!",
+                "save_success": "Данные сохранены в {}",
+                "invalid_threshold": "Некорректное значение порога!",
+                "invalid_params": "Проверьте правильность введенных параметров!",
+                "brightness_hist": "Гистограмма яркости",
+                "brightness_level": "Уровень яркости",
+                "frequency": "Частота",
+                "threshold_line": "Порог: {}"
+            },
+            "en": {
+                "title": "Nanoparticle Analyzer",
+                "control_management": "Analysis Control",
+                "analysis_params": "Analysis Parameters",
+                "threshold": "Threshold",
+                "nm_per_pixel": "nm/pixel",
+                "min_size": "Min.Size",
+                "image_management": "Image Management",
+                "select_image": "Select Image",
+                "update_images": "Update Images",
+                "processing": "Processing",
+                "process": "Process",
+                "heavy_processing": "Heavy Processing",
+                "save_txt": "Save to txt",
+                "graph_settings": "Graph Settings",
+                "max_size": "Max.Size",
+                "bins": "Bins",
+                "apply_to_graph": "Apply to Graph",
+                "exit": "Exit",
+                "original_image": "Original Image",
+                "binary_image": "Binary Image",
+                "brightness_histogram": "Brightness Histogram",
+                "no_image": "Image: not selected",
+                "processing_progress": "Processing in progress...",
+                "parallel_processing": "Parallel processing in progress...",
+                "preparing": "Preparing for processing...",
+                "progress": "Progress: {}%",
+                "no_data": "No data to display",
+                "results": "Analysis Results",
+                "lognormal": "Log-normal distribution",
+                "histogram": "Histogram",
+                "avg_size": "Average size = {:.2f} nm",
+                "confidence": "95% CI: {:.2f}-{:.2f} nm",
+                "particles_count": "Particle count = {}",
+                "r_squared": "R² = {:.3f}",
+                "warning": "Warning",
+                "error": "Error",
+                "success": "Success",
+                "no_image_warning": "Select an image first!",
+                "no_data_warning": "No data to save!",
+                "save_success": "Data saved to {}",
+                "invalid_threshold": "Invalid threshold value!",
+                "invalid_params": "Check the correctness of the entered parameters!",
+                "brightness_hist": "Brightness Histogram",
+                "brightness_level": "Brightness Level",
+                "frequency": "Frequency",
+                "threshold_line": "Threshold: {}"
+            }
+        }
+        
         self.pixel_to_nm_ratio = 1
         self.threshold = 63
         self.size_limit = 5
@@ -115,19 +217,19 @@ class ParticleAnalyzer:
         self.canvas_widget.pack(fill=tk.BOTH, expand=True)
         
         # Создаем область для отображения изображений в средней колонке
-        self.original_image_label = ttk.Label(self.middle_panel, text="Исходное изображение")
+        self.original_image_label = ttk.Label(self.middle_panel)
         self.original_image_label.pack(pady=5)
         
-        self.binary_image_label = ttk.Label(self.middle_panel, text="Бинаризованное изображение")
+        self.binary_image_label = ttk.Label(self.middle_panel)
         self.binary_image_label.pack(pady=5)
         
-        self.histogram_image_label = ttk.Label(self.middle_panel, text="Гистограмма яркости")
+        self.histogram_image_label = ttk.Label(self.middle_panel)
         self.histogram_image_label.pack(pady=5)
         
         # Начальный текст на графике
         self.progress_text = self.graph_axes.text(
             0.5, 0.5, 
-            'Изображение: не выбрано', 
+            self._('no_image'), 
             fontsize=12, 
             horizontalalignment='center'
         )
@@ -135,104 +237,160 @@ class ParticleAnalyzer:
 
         # Создаем элементы управления в левой панели
         self.create_widgets()
+        
+        # Применяем перевод по умолчанию
+        self.update_language()
+
+    def _(self, key):
+        """Вспомогательный метод для получения перевода по ключу"""
+        return self.translations[self.current_language].get(key, key)
+
+    def update_language(self):
+        """Обновляет все текстовые элементы интерфейса в соответствии с текущим языком"""
+        # Обновляем заголовок окна
+        self.root.title(self._('title'))
+        
+        # Обновляем тексты вкладок и меток
+        self.control_management_label.config(text=self._('control_management'))
+        self.analysis_params_frame.config(text=self._('analysis_params'))
+        self.threshold_label.config(text=self._('threshold'))
+        self.nm_per_pixel_label.config(text=self._('nm_per_pixel'))
+        self.min_size_label.config(text=self._('min_size'))
+        self.image_management_frame.config(text=self._('image_management'))
+        self.select_image_btn.config(text=self._('select_image'))
+        self.view_image_btn.config(text=self._('update_images'))
+        self.processing_frame.config(text=self._('processing'))
+        self.start_processing_btn.config(text=self._('process'))
+        self.parallel_processing_btn.config(text=self._('heavy_processing'))
+        self.save_txt_btn.config(text=self._('save_txt'))
+        self.graph_frame.config(text=self._('graph_settings'))
+        self.max_x_label.config(text=self._('max_size'))
+        self.bins_label.config(text=self._('bins'))
+        self.apply_hist_btn.config(text=self._('apply_to_graph'))
+        self.exit_btn.config(text=self._('exit'))
+        self.language_btn.config(text="EN" if self.current_language == "ru" else "RU")
+        
+        # Обновляем метки изображений
+        self.original_image_label.config(text=self._('original_image'))
+        self.binary_image_label.config(text=self._('binary_image'))
+        self.histogram_image_label.config(text=self._('brightness_histogram'))
+        
+        # Обновляем текст на графике, если он есть
+        if hasattr(self, 'progress_text') and self.progress_text:
+            current_text = self.progress_text.get_text()
+            if current_text == self.translations["ru" if self.current_language == "en" else "en"]["no_image"]:
+                self.progress_text.set_text(self._('no_image'))
+            elif "Прогресс:" in current_text or "Progress:" in current_text:
+                progress_value = current_text.split(":")[1].replace("%", "").strip()
+                self.progress_text.set_text(self._('progress').format(progress_value))
+
+    def toggle_language(self):
+        """Переключает язык интерфейса"""
+        self.current_language = "en" if self.current_language == "ru" else "ru"
+        self.update_language()
 
     def create_widgets(self):
         """Создает элементы управления интерфейсом."""
         # Заголовок
-        title_label = ttk.Label(self.left_panel, text="Управление анализом", font=("Arial", 12, "bold"))
-        title_label.pack(pady=(0, 15))
+        self.control_management_label = ttk.Label(self.left_panel, font=("Arial", 12, "bold"))
+        self.control_management_label.pack(pady=(0, 15))
         
         # Фрейм для параметров
-        params_frame = ttk.LabelFrame(self.left_panel, text="Параметры анализа", padding="10")
-        params_frame.pack(fill=tk.X, pady=(0, 10))
+        self.analysis_params_frame = ttk.LabelFrame(self.left_panel, padding="10")
+        self.analysis_params_frame.pack(fill=tk.X, pady=(0, 10))
         
         # Поле для порога бинаризации
-        threshold_frame = ttk.Frame(params_frame)
+        threshold_frame = ttk.Frame(self.analysis_params_frame)
         threshold_frame.pack(fill=tk.X, pady=5)
-        ttk.Label(threshold_frame, text="Порог").pack(side=tk.LEFT)
+        self.threshold_label = ttk.Label(threshold_frame)
+        self.threshold_label.pack(side=tk.LEFT)
         self.threshold_var = tk.StringVar(value=str(self.threshold))
         self.threshold_entry = ttk.Entry(threshold_frame, textvariable=self.threshold_var, width=10)
         self.threshold_entry.pack(side=tk.RIGHT)
         
         # Поле для коэффициента преобразования
-        ratio_frame = ttk.Frame(params_frame)
+        ratio_frame = ttk.Frame(self.analysis_params_frame)
         ratio_frame.pack(fill=tk.X, pady=5)
-        ttk.Label(ratio_frame, text="нм/пиксель").pack(side=tk.LEFT)
+        self.nm_per_pixel_label = ttk.Label(ratio_frame)
+        self.nm_per_pixel_label.pack(side=tk.LEFT)
         self.pixel_to_nm_ratio_var = tk.StringVar(value=str(round(self.pixel_to_nm_ratio, 2)))
         self.pixel_to_nm_ratio_entry = ttk.Entry(ratio_frame, textvariable=self.pixel_to_nm_ratio_var, width=10)
         self.pixel_to_nm_ratio_entry.pack(side=tk.RIGHT)
         
         # Поле для минимального размера
-        size_frame = ttk.Frame(params_frame)
+        size_frame = ttk.Frame(self.analysis_params_frame)
         size_frame.pack(fill=tk.X, pady=5)
-        ttk.Label(size_frame, text="Мин.размер").pack(side=tk.LEFT)
+        self.min_size_label = ttk.Label(size_frame)
+        self.min_size_label.pack(side=tk.LEFT)
         self.size_limit_var = tk.StringVar(value=str(self.size_limit))
         self.size_limit_entry = ttk.Entry(size_frame, textvariable=self.size_limit_var, width=10)
         self.size_limit_entry.pack(side=tk.RIGHT)
         
         # Фрейм для управления изображением
-        image_control_frame = ttk.LabelFrame(self.left_panel, text="Управление изображением", padding="10")
-        image_control_frame.pack(fill=tk.X, pady=(0, 10))
+        self.image_management_frame = ttk.LabelFrame(self.left_panel, padding="10")
+        self.image_management_frame.pack(fill=tk.X, pady=(0, 10))
         
         # Кнопка выбора изображения
-        self.select_image_btn = ttk.Button(image_control_frame, text="Выбрать изображение", command=self.select_image)
+        self.select_image_btn = ttk.Button(self.image_management_frame, command=self.select_image)
         self.select_image_btn.pack(fill=tk.X, pady=5)
         
         # Кнопка просмотра изображения
-        self.view_image_btn = ttk.Button(image_control_frame, text="Обновить изображения", command=self.view_image)
+        self.view_image_btn = ttk.Button(self.image_management_frame, command=self.view_image)
         self.view_image_btn.pack(fill=tk.X, pady=5)
         self.view_image_btn.state(['disabled'])
         
         # Фрейм для обработки
-        processing_frame = ttk.LabelFrame(self.left_panel, text="Обработка", padding="10")
-        processing_frame.pack(fill=tk.X, pady=(0, 10))
+        self.processing_frame = ttk.LabelFrame(self.left_panel, padding="10")
+        self.processing_frame.pack(fill=tk.X, pady=(0, 10))
         
         # Кнопка начала обработки
-        self.start_processing_btn = ttk.Button(processing_frame, text="Обработать", command=self.start_processing)
+        self.start_processing_btn = ttk.Button(self.processing_frame, command=self.start_processing)
         self.start_processing_btn.pack(fill=tk.X, pady=5)
         
         # Кнопка параллельной обработки
-        self.parallel_processing_btn = ttk.Button(processing_frame, text="Тяжёлая обработка", command=self.start_processing_parallel)
+        self.parallel_processing_btn = ttk.Button(self.processing_frame, command=self.start_processing_parallel)
         self.parallel_processing_btn.pack(fill=tk.X, pady=5)
         
         # Кнопка сохранения результатов
-        self.save_txt_btn = ttk.Button(processing_frame, text="Сохранить в txt", command=self.save_to_txt)
+        self.save_txt_btn = ttk.Button(self.processing_frame, command=self.save_to_txt)
         self.save_txt_btn.pack(fill=tk.X, pady=5)
         
         # Фрейм для настройки графика
-        graph_frame = ttk.LabelFrame(self.left_panel, text="Настройка графика", padding="10")
-        graph_frame.pack(fill=tk.X, pady=(0, 10))
+        self.graph_frame = ttk.LabelFrame(self.left_panel, padding="10")
+        self.graph_frame.pack(fill=tk.X, pady=(0, 10))
         
         # Поле для максимального значения оси X
-        max_x_frame = ttk.Frame(graph_frame)
+        max_x_frame = ttk.Frame(self.graph_frame)
         max_x_frame.pack(fill=tk.X, pady=5)
-        ttk.Label(max_x_frame, text="Макс.размер").pack(side=tk.LEFT)
+        self.max_x_label = ttk.Label(max_x_frame)
+        self.max_x_label.pack(side=tk.LEFT)
         self.max_x_var = tk.StringVar()
         self.max_x_entry = ttk.Entry(max_x_frame, textvariable=self.max_x_var, width=10)
         self.max_x_entry.pack(side=tk.RIGHT)
         
         # Поле для количество бинов
-        bins_frame = ttk.Frame(graph_frame)
+        bins_frame = ttk.Frame(self.graph_frame)
         bins_frame.pack(fill=tk.X, pady=5)
-        ttk.Label(bins_frame, text="Бины").pack(side=tk.LEFT)
+        self.bins_label = ttk.Label(bins_frame)
+        self.bins_label.pack(side=tk.LEFT)
         self.bins_var = tk.StringVar()
         self.bins_entry = ttk.Entry(bins_frame, textvariable=self.bins_var, width=10)
         self.bins_entry.pack(side=tk.RIGHT)
         
         # Кнопка применения настроек гистограммы
-        self.apply_hist_btn = ttk.Button(graph_frame, text="Применить к графику", command=self.apply_histogram_settings)
+        self.apply_hist_btn = ttk.Button(self.graph_frame, command=self.apply_histogram_settings)
         self.apply_hist_btn.pack(fill=tk.X, pady=5)
         
         # Фрейм для системных кнопок
         system_frame = ttk.Frame(self.left_panel)
         system_frame.pack(fill=tk.X, pady=(10, 0))
-        '''
-        # Кнопка сброса
-        self.reset_btn = ttk.Button(system_frame, text="Сбросить", command=self.reset_parameters)
-        self.reset_btn.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 5))
-        '''
+        
+        # Кнопка переключения языка
+        self.language_btn = ttk.Button(system_frame, command=self.toggle_language)
+        self.language_btn.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 5))
+        
         # Кнопка выхода
-        self.exit_btn = ttk.Button(system_frame, text="Выход", command=self.exit)
+        self.exit_btn = ttk.Button(system_frame, command=self.exit)
         self.exit_btn.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(5, 0))
 
     def reset_parameters(self):
@@ -257,7 +415,7 @@ class ParticleAnalyzer:
         self.graph_axes.clear()
         self.progress_text = self.graph_axes.text(
             0.5, 0.5, 
-            'Изображение: не выбрано', 
+            self._('no_image'), 
             fontsize=12, 
             horizontalalignment='center'
         )
@@ -383,7 +541,7 @@ class ParticleAnalyzer:
             progress = int((len(image_array) * i + j) / total_pixels * 100)
             if prev_progress < progress:
                 prev_progress = progress
-                self.progress_text.set_text(f'Прогресс: {progress}%')
+                self.progress_text.set_text(self._('progress').format(progress))
                 self.canvas.draw()
                 self.root.update_idletasks()
 
@@ -464,7 +622,7 @@ class ParticleAnalyzer:
                     
                     # Обновление прогресса (на основе количества обработанных регионов)
                     progress = int(processed_regions / total_regions * 100)
-                    self.progress_text.set_text(f'Прогресс: {progress}%')
+                    self.progress_text.set_text(self._('progress').format(progress))
                     self.canvas.draw()
                     self.root.update_idletasks()
                         
@@ -518,14 +676,14 @@ class ParticleAnalyzer:
     def plot_histogram(self):
         """Строит гистограмму и график лог-нормального распределения."""
         self.graph_axes.clear()
-        self.graph_axes.set_title('Результаты анализа')
+        self.graph_axes.set_title(self._('results'))
         
         # Фильтрация данных по минимальному размеру
         min_size_nm = self.size_limit
         filtered_data = [x for x in self.processed_image_data if x > min_size_nm]
         
         if not filtered_data:
-            self.graph_axes.text(0.5, 0.5, 'Нет данных для отображения', 
+            self.graph_axes.text(0.5, 0.5, self._('no_data'), 
                                 fontsize=12, ha='center')
             self.canvas.draw()
             return
@@ -568,7 +726,7 @@ class ParticleAnalyzer:
         x_values = np.linspace(0.0001, max_data_value, 1000)
         y_values = lognorm.pdf(x_values, shape, loc, scale)
         
-        self.graph_axes.plot(x_values, y_values, 'r-', label="Лог-нормальное распределение")
+        self.graph_axes.plot(x_values, y_values, 'r-', label=self._('lognormal'))
         
         # Построение гистограммы
         self.graph_axes.hist(
@@ -577,7 +735,7 @@ class ParticleAnalyzer:
             range=(0, max_data_value), 
             density=True, 
             alpha=0.5, 
-            label="Гистограмма",
+            label=self._('histogram'),
             rwidth=1
         )
         
@@ -585,10 +743,10 @@ class ParticleAnalyzer:
         # Добавление текста с результатами
         ci_lower = np.exp(mu - 1.96 * sigma / np.sqrt(data_count))
         ci_upper = np.exp(mu + 1.96 * sigma / np.sqrt(data_count))
-        result_text = (f'Средний размер = {np.exp(mu):.2f} нм\n'
-               f'95% ДИ: {ci_lower:.2f}-{ci_upper:.2f} нм\n'
-               f'Количество частиц = {data_count}\n'
-               f'R² = {r_squared:.3f}\n')
+        result_text = (self._('avg_size').format(np.exp(mu)) + '\n' +
+               self._('confidence').format(ci_lower, ci_upper) + '\n' +
+               self._('particles_count').format(data_count) + '\n' +
+               self._('r_squared').format(r_squared) + '\n')
         
         self.graph_axes.text(
             0.98, 0.7, 
@@ -630,12 +788,12 @@ class ParticleAnalyzer:
             # Перерисовываем гистограмму
             self.plot_histogram()
         except ValueError:
-            messagebox.showerror("Ошибка", "Введите корректные числовые значения")
+            messagebox.showerror(self._('error'), self._('invalid_params'))
 
     def save_to_txt(self):
         """Сохраняет размеры наночастиц в TXT-файл."""
         if not self.processed_image_data:
-            messagebox.showwarning("Предупреждение", "Нет данных для сохранения!")
+            messagebox.showwarning(self._('warning'), self._('no_data_warning'))
             return
             
         file_path = filedialog.asksaveasfilename(
@@ -647,19 +805,19 @@ class ParticleAnalyzer:
             with open(file_path, 'w') as file:
                 for size in self.processed_image_data:
                     file.write(f"{size}\n")
-            messagebox.showinfo("Успех", f"Данные сохранены в {file_path}")
+            messagebox.showinfo(self._('success'), self._('save_success').format(file_path))
 
     def select_image(self):
         """Обработчик выбора изображения."""
         self.filename = filedialog.askopenfilename(
-            title="Выберите изображение", 
+            title=self._('select_image'), 
             filetypes=[("Image files", "*.tif *.png *.jpg *.jpeg")]
         )
         
         self.graph_axes.clear()
         
         if self.filename:
-            display_text = f'Изображение: {self.filename}'
+            display_text = f'{self._("no_image").split(":")[0]}: {self.filename}'
             self.progress_text = self.graph_axes.text(
                 0.5, 0.5, 
                 display_text, 
@@ -674,7 +832,7 @@ class ParticleAnalyzer:
         else:
             self.progress_text = self.graph_axes.text(
                 0.5, 0.5, 
-                'Изображение: не выбрано', 
+                self._('no_image'), 
                 fontsize=12, 
                 horizontalalignment='center'
             )
@@ -686,7 +844,7 @@ class ParticleAnalyzer:
     def view_image(self):
         """Показывает загруженное изображение с гистограммой и бинаризацией."""
         if not self.filename:
-            messagebox.showwarning("Предупреждение", "Сначала выберите изображение!")
+            messagebox.showwarning(self._('warning'), self._('no_image_warning'))
             return
             
         # Загрузка и преобразование в grayscale
@@ -697,7 +855,7 @@ class ParticleAnalyzer:
         try:
             threshold = int(self.threshold_var.get())
         except ValueError:
-            messagebox.showerror("Ошибка", "Некорректное значение порога!")
+            messagebox.showerror(self._('error'), self._('invalid_threshold'))
             return
         
         # Бинаризация с текущим порогом
@@ -723,23 +881,26 @@ class ParticleAnalyzer:
         ax_hist = fig_hist.add_subplot(111)
         ax_hist.bar(range(256), hist, color='gray', alpha=0.7)
         ax_hist.axvline(threshold, color='red', linestyle='--', 
-                    label=f'Порог: {threshold}')
-        ax_hist.set_title('Гистограмма яркости')
-        ax_hist.set_xlabel('Уровень яркости')
-        ax_hist.set_ylabel('Частота')
+                    label=self._('threshold_line').format(threshold))
+        ax_hist.set_title(self._('brightness_hist'))
+        ax_hist.set_xlabel(self._('brightness_level'))
+        ax_hist.set_ylabel(self._('frequency'))
         ax_hist.legend()
-        
-        # Сохраняем гистограмму в изображение
-        fig_hist.savefig('temp_hist.png', bbox_inches='tight', dpi=80)
-        hist_img = Image.open('temp_hist.png').resize((300, 250))
+            
+        # Преобразуем гистограмму в изображение для Tkinter без сохранения на диск
+        buf = BytesIO()
+        fig_hist.savefig(buf, format='png', bbox_inches='tight', dpi=80)
+        buf.seek(0)
+        hist_img = Image.open(buf).resize((300, 250))
         hist_tk = ImageTk.PhotoImage(hist_img)
         self.histogram_image_label.config(image=hist_tk)
         self.histogram_image_label.image = hist_tk
+        buf.close()
 
     def start_processing(self):
         """Запускает обработку изображения в отдельном потоке."""
         if not self.filename:
-            messagebox.showwarning("Предупреждение", "Сначала выберите изображение!")
+            messagebox.showwarning(self._('warning'), self._('no_image_warning'))
             return
         
         # Обновление параметров из полей ввода
@@ -748,15 +909,15 @@ class ParticleAnalyzer:
             self.threshold = int(self.threshold_var.get())
             self.pixel_to_nm_ratio = float(self.pixel_to_nm_ratio_var.get())
         except ValueError:
-            messagebox.showerror("Ошибка", "Проверьте правильность введенных параметров!")
+            messagebox.showerror(self._('error'), self._('invalid_params'))
             return
         
         # Сброс графика и отображение прогресса
         self.graph_axes.clear()
-        self.graph_axes.set_title('Выполняется обработка...')
+        self.graph_axes.set_title(self._('processing_progress'))
         self.progress_text = self.graph_axes.text(
             0.5, 0.5, 
-            'Прогресс: 0%', 
+            self._('progress').format(0), 
             fontsize=12, 
             horizontalalignment='center'
         )
@@ -770,7 +931,7 @@ class ParticleAnalyzer:
     def start_processing_parallel(self):
         """Запускает параллельную обработку изображения в отдельном потоке."""
         if not self.filename:
-            messagebox.showwarning("Предупреждение", "Сначала выберите изображение!")
+            messagebox.showwarning(self._('warning'), self._('no_image_warning'))
             return
         
         # Обновление параметров из полей ввода
@@ -779,15 +940,15 @@ class ParticleAnalyzer:
             self.threshold = int(self.threshold_var.get())
             self.pixel_to_nm_ratio = float(self.pixel_to_nm_ratio_var.get())
         except ValueError:
-            messagebox.showerror("Ошибка", "Проверьте правильность введенных параметров!")
+            messagebox.showerror(self._('error'), self._('invalid_params'))
             return
         
         # Сброс графика и отображение прогресса
         self.graph_axes.clear()
-        self.graph_axes.set_title('Выполняется параллельная обработка...')
+        self.graph_axes.set_title(self._('parallel_processing'))
         self.progress_text = self.graph_axes.text(
             0.5, 0.5, 
-            'Подготовка к обработке...', 
+            self._('preparing'), 
             fontsize=12, 
             horizontalalignment='center'
         )
